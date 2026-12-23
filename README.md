@@ -1,11 +1,10 @@
 [README.md](https://github.com/user-attachments/files/36764404/README.md)
-\[!NOTE]
 
 Better-Crop is an unofficial community companion app built for Concat. Instead of dragging sliders and guessing percentages in Concat's Crop panel, you can frame your video visually by hand and copy exact Left, Top, Right, and Bottom values in seconds.
 
 
 
-About
+# 1.About
 
 
 
@@ -17,7 +16,7 @@ Good for: Framing screen recordings, cropping gameplay or chess boards, vertical
 
 
 
-Highlights
+# 2.Highlights
 
 
 
@@ -41,7 +40,7 @@ Highlights
 
 
 
-Quick Start
+# 3.Quick Start
 
 
 
@@ -55,7 +54,7 @@ Quick Start
 
 
 
-How to Use with Concat
+# 4.How to Use with Concat
 
 
 
@@ -69,7 +68,7 @@ How to Use with Concat
 
 
 
-Repository Layout
+# 5.Repository Layout
 
 
 
@@ -79,7 +78,21 @@ Repository Layout
 
 • index.html — Interactive crop canvas UI and percentage math.
 
+• connector.py — Experimental JSON-RPC bridge for Concat's local automation API.
+
 • saved-frames/ — Drop or save your Concat video frames here for automatic loading.
 
-• connector.py — Experimental JSON-RPC bridge for Concat's local automation API.
+
+# 6.Setting up:
+
+
+Download the source code and app.py , connector.py , index.html , Better-Crop.bat
+
+Put them inside of a folder for easy access.
+
+Double click Better-Crop.bat to launch the app, If you'd like to edit the code, double click any of the .py files, and for the index.html file, click it once then right click, open with notepad.
+
+TIP: Download your frames and save them into "Saved Frames".
+
+
 
