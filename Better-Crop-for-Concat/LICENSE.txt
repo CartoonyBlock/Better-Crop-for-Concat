@@ -1,0 +1,23 @@
+MIT License
+Copyright (c) 2026 CartoonyBlock
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Disclaimer & Acceptable Use
+
+Better-Crop is a general-purpose local utility provided strictly for lawful video editing and personal use.
+• No Liability: As stated in the MIT License, this software is provided "as is", without warranty of any kind. The author (CartoonyBlock) is not responsible or liable for any content created, edited, or distributed using this software, nor for any damages or legal claims arising from its use.
+• User Responsibility: Users are solely responsible for ensuring that their use of Better-Crop, and any media they process with it, complies with all applicable local, national, and international laws, copyright rules, and platform terms of service.

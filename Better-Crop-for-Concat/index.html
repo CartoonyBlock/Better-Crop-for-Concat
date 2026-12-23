@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Better-Crop</title>
+<link rel="icon" type="image/x-icon" href="/icon.ico">
+<style>
+  * { box-sizing: border-box; user-select: none; font-family: system-ui, sans-serif; }
+  body { margin: 0; background: #18181b; color: #e4e4e7; display: flex; height: 100vh; overflow: hidden; }
+  .viewport { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; position: relative; background: #111113; }
+  canvas { border: 1px solid #3f3f46; background: #000; cursor: crosshair; }
+  .bar { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; gap: 8px; align-items: center; }
+  .btn { background: #27272a; color: #e4e4e7; border: 1px solid #3f3f46; padding: 6px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  .btn:hover { background: #323238; }
+  .btn.on { background: #16a34a; border-color: #15803d; color: #fff; }
+  .side { width: 300px; background: #222226; border-left: 1px solid #3f3f46; padding: 18px; display: flex; flex-direction: column; gap: 11px; }
+  .row { display: flex; align-items: center; justify-content: space-between; font-size: 14px; gap: 8px; }
+  .row label { flex: 1; }
+  .box { display: flex; background: #323238; border-radius: 6px; width: 100px; overflow: hidden; }
+  .box input { width: 100%; background: none; border: none; color: #fff; padding: 7px 9px; font-size: 14px; outline: none; }
+  .box span { padding: 7px 9px; color: #a1a1aa; font-size: 13px; background: rgba(0,0,0,.2); }
+  .cp { background: #27272a; color: #a1a1aa; border: 1px solid #3f3f46; border-radius: 6px; padding: 7px 9px; font-size: 12px; cursor: pointer; }
+  .cp:hover { color: #fff; background: #323238; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .meta { background: #18181b; border: 1px solid #3f3f46; border-radius: 6px; padding: 8px 10px; font-size: 12px; color: #a1a1aa; line-height: 1.5; }
+  #msg { font-size: 12px; color: #4ade80; min-height: 16px; }
+</style>
+</head>
+<body>
+<script>
+let c, ctx, vid = { w: 1920, h: 1080 }, crop = { L: 0, T: 0, R: 0, B: 0 }, drag = null, st = {}, img = null, solid = false;
+function toggleMask() { solid = !solid; maskBtn.textContent = solid ? 'Mask: Solid' : 'Mask: Dim'; maskBtn.classList.toggle('on', solid); draw(); }
+function resize() {
+  const s = Math.min((innerWidth - 350) / vid.w, (innerHeight - 100) / vid.h, 1);
+  c.width = Math.round(vid.w * s); c.height = Math.round(vid.h * s); draw(); meta();
+}
+function load(src, label, autoTrim = false) {
+  const im = new Image();
+  im.onload = () => {
+    img = im; vid = { w: im.width, h: im.height };
+    resTag.textContent = im.width + '×' + im.height;
+    setCrop(0,0,0,0); resize();
+    if (label) msg.textContent = label;
+    if (autoTrim) trimBars(true);
+  };
+  im.src = src;
+}
+async function loadLatest(silent) {
+  try {
+    const r = await (await fetch('/api/latest-frame')).json();
+    if (r.ok) load(r.img, 'Loaded: ' + r.name, true); else if (!silent) msg.textContent = r.msg;
+  } catch {}
+}
+function trimBars(silent = false) {
+  if (!img) return;
+  const t = document.createElement('canvas'); t.width = img.width; t.height = img.height;
+  const tx = t.getContext('2d'); tx.drawImage(img, 0, 0);
+  const d = tx.getImageData(0, 0, t.width, t.height).data;
+  const blk = (x, y) => { const i = (y * t.width + x) * 4; return d[i] < 12 && d[i+1] < 12 && d[i+2] < 12; };
+  let x1 = 0, y1 = 0, x2 = t.width - 1, y2 = t.height - 1;
+  while (y1 < y2 && [...Array(t.width).keys()].every(x => blk(x, y1))) y1++;
+  while (y2 > y1 && [...Array(t.width).keys()].every(x => blk(x, y2))) y2--;
+  while (x1 < x2 && [...Array(t.height).keys()].every(y => blk(x1, y))) x1++;
+  while (x2 > x1 && [...Array(t.height).keys()].every(y => blk(x2, y))) x2--;
+  if (x1 === 0 && y1 === 0 && x2 === t.width - 1 && y2 === t.height - 1) return;
+  const out = document.createElement('canvas'); out.width = x2 - x1 + 1; out.height = y2 - y1 + 1;
+  out.getContext('2d').drawImage(t, x1, y1, out.width, out.height, 0, 0, out.width, out.height);
+  load(out.toDataURL(), 'Clip bounds: ' + out.width + '×' + out.height, false);
+}
+function handles(x1, y1, x2, y2) {
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  return { nw:[x1,y1], n:[mx,y1], ne:[x2,y1], w:[x1,my], e:[x2,my], sw:[x1,y2], s:[mx,y2], se:[x2,y2] };
+}
+function draw() {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
+  if (img) ctx.drawImage(img, 0, 0, c.width, c.height);
+  const x1 = crop.L * c.width, y1 = crop.T * c.height, x2 = (1 - crop.R) * c.width, y2 = (1 - crop.B) * c.height;
+  ctx.fillStyle = solid ? '#000' : 'rgba(0,0,0,.62)';
+  ctx.fillRect(0, 0, c.width, y1); ctx.fillRect(0, y2, c.width, c.height - y2);
+  ctx.fillRect(0, y1, x1, y2 - y1); ctx.fillRect(x2, y1, c.width - x2, y2 - y1);
+  ctx.strokeStyle = '#00d2ff'; ctx.lineWidth = 2; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+  ctx.fillStyle = '#fff';
+  for (const [hx, hy] of Object.values(handles(x1, y1, x2, y2))) ctx.fillRect(hx - 5, hy - 5, 10, 10);
+}
+function meta() {
+  const l = Math.round(crop.L * vid.w), r = Math.round(crop.R * vid.w), t = Math.round(crop.T * vid.h), b = Math.round(crop.B * vid.h);
+  pxInfo.innerHTML = '<b>Output:</b> ' + (vid.w - l - r) + ' × ' + (vid.h - t - b) + ' px<br><b>Trim:</b> L ' + l + ' · T ' + t + ' · R ' + r + ' · B ' + b + ' px';
+}
+function setCrop(L, T, R, B) {
+  crop = { L, T, R, B };
+  ['L','T','R','B'].forEach(k => document.getElementById('in' + k).value = +(crop[k] * 100).toFixed(1));
+  draw(); meta();
+}
+function ratio(tr) {
+  const vr = vid.w / vid.h;
+  vr > tr ? setCrop((1 - tr/vr)/2, 0, (1 - tr/vr)/2, 0) : setCrop(0, (1 - vr/tr)/2, 0, (1 - vr/tr)/2);
+}
+function cp(n, v) { navigator.clipboard.writeText(String(v)); msg.textContent = 'Copied ' + n + ': ' + v + '%'; }
+function cpAll() {
+  const t = ['Left: ' + inL.value + '%', 'Top: ' + inT.value + '%', 'Right: ' + inR.value + '%', 'Bottom: ' + inB.value + '%'].join(' | ');
+  navigator.clipboard.writeText(t); msg.textContent = 'Copied: ' + t;
+}
+</script>
+<div class="viewport" id="dz">
+  <div class="bar">
+    <label class="btn">Load Image<input type="file" id="fi" accept="image/*" hidden></label>
+    <button class="btn" onclick="loadLatest(false)">Load Latest Saved</button>
+    <button class="btn" onclick="trimBars(false)">Trim Black Bars</button>
+    <button class="btn" id="maskBtn" onclick="toggleMask()">Mask: Dim</button>
+    <button class="btn" onclick="setCrop(0,0,0,0)">Reset</button>
+    <span id="resTag" style="font-size:12px;color:#a1a1aa;margin-left:auto">1920×1080</span>
+  </div>
+  <canvas id="c"></canvas>
+</div>
+<div class="side">
+  <div style="font-weight:600;font-size:15px">Crop ⌄</div>
+  <div class="row"><label>Left</label><div class="box"><input type="number" id="inL" step="0.1" value="0"><span>%</span></div><button class="cp" onclick="cp('Left', inL.value)">Copy</button></div>
+  <div class="row"><label>Top</label><div class="box"><input type="number" id="inT" step="0.1" value="0"><span>%</span></div><button class="cp" onclick="cp('Top', inT.value)">Copy</button></div>
+  <div class="row"><label>Right</label><div class="box"><input type="number" id="inR" step="0.1" value="0"><span>%</span></div><button class="cp" onclick="cp('Right', inR.value)">Copy</button></div>
+  <div class="row"><label>Bottom</label><div class="box"><input type="number" id="inB" step="0.1" value="0"><span>%</span></div><button class="cp" onclick="cp('Bottom', inB.value)">Copy</button></div>
+  <div class="meta" id="pxInfo"></div>
+  <div class="grid">
+    <button class="btn" onclick="ratio(16/9)">16:9</button>
+    <button class="btn" onclick="ratio(9/16)">9:16</button>
+    <button class="btn" onclick="ratio(1)">1:1</button>
+    <button class="btn" onclick="ratio(4/5)">4:5</button>
+  </div>
+  <button class="btn" onclick="cpAll()">Copy All Summary</button>
+  <div id="msg"></div>
+</div>
+<script>
+c = document.getElementById('c'); ctx = c.getContext('2d');
+['L','T','R','B'].forEach(k => document.getElementById('in' + k).oninput = e => { crop[k] = Math.max(0, Math.min(98, +e.target.value || 0)) / 100; draw(); meta(); });
+c.onmousedown = e => {
+  const r = c.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const x1 = crop.L * c.width, y1 = crop.T * c.height, x2 = (1 - crop.R) * c.width, y2 = (1 - crop.B) * c.height;
+  for (const [k, [hx, hy]] of Object.entries(handles(x1, y1, x2, y2))) if (Math.abs(mx - hx) < 9 && Math.abs(my - hy) < 9) return (drag = k, st = { mx, my, crop: {...crop} });
+  if (mx > x1 && mx < x2 && my > y1 && my < y2) (drag = 'move', st = { mx, my, crop: {...crop} });
+};
+onmousemove = e => {
+  if (!drag) return;
+  const r = c.getBoundingClientRect(), dx = (e.clientX - r.left - st.mx) / c.width, dy = (e.clientY - r.top - st.my) / c.height, s = st.crop;
+  const sx = v => Math.round(v * vid.w) / vid.w, sy = v => Math.round(v * vid.h) / vid.h;
+  if (drag === 'move') {
+    const w = 1 - s.L - s.R, h = 1 - s.T - s.B;
+    const L = sx(Math.max(0, Math.min(1 - w, s.L + dx))), T = sy(Math.max(0, Math.min(1 - h, s.T + dy)));
+    setCrop(L, T, +(1 - w - L).toFixed(6), +(1 - h - T).toFixed(6));
+  } else {
+    setCrop(
+      drag.includes('w') ? sx(Math.max(0, Math.min(0.98 - s.R, s.L + dx))) : s.L,
+      drag.includes('n') ? sy(Math.max(0, Math.min(0.98 - s.B, s.T + dy))) : s.T,
+      drag.includes('e') ? sx(Math.max(0, Math.min(0.98 - s.L, s.R - dx))) : s.R,
+      drag.includes('s') ? sy(Math.max(0, Math.min(0.98 - s.T, s.B - dy))) : s.B
+    );
+  }
+};
+onmouseup = () => drag = null;
+onresize = resize;
+onkeydown = e => {
+  if (document.activeElement.tagName === 'INPUT') return;
+  const step = e.shiftKey ? 10 : 1, w = 1 - crop.L - crop.R, h = 1 - crop.T - crop.B;
+  if (e.key === 'ArrowLeft')  { const L = Math.max(0, crop.L - step / vid.w); setCrop(L, crop.T, +(1 - w - L).toFixed(6), crop.B); }
+  if (e.key === 'ArrowRight') { const L = Math.min(1 - w, crop.L + step / vid.w); setCrop(L, crop.T, +(1 - w - L).toFixed(6), crop.B); }
+  if (e.key === 'ArrowUp')    { const T = Math.max(0, crop.T - step / vid.h); setCrop(crop.L, T, crop.R, +(1 - h - T).toFixed(6)); }
+  if (e.key === 'ArrowDown')  { const T = Math.min(1 - h, crop.T + step / vid.h); setCrop(crop.L, T, crop.R, +(1 - h - T).toFixed(6)); }
+};
+fi.onchange = e => e.target.files[0] && load(URL.createObjectURL(e.target.files[0]));
+onpaste = e => [...e.clipboardData.items].forEach(i => i.type.startsWith('image/') && load(URL.createObjectURL(i.getAsFile())));
+dz.ondragover = e => e.preventDefault();
+dz.ondrop = e => { e.preventDefault(); e.dataTransfer.files[0] && load(URL.createObjectURL(e.dataTransfer.files[0])); };
+resize(); loadLatest(true);
+</script>
+</body>
+</html>
